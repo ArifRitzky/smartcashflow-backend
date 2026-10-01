@@ -1,0 +1,788 @@
+{
+  "info": {
+    "name": "SmartCashFlow Backend API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run the whole collection in order (Collection Runner). Requests 01-05 create the data the later ones use."
+  },
+  "item": [
+    {
+      "name": "01 Create user",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "users"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"qa-{{$timestamp}}@example.com\",\n  \"nama\": \"QA Tester\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201/200 and has userId\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.userId).to.be.a('string');",
+              "  pm.collectionVariables.set(\"userId\", j.userId);",
+              "  pm.collectionVariables.set(\"userEmail\", j.email);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Create duplicate email -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "users"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"nama\": \"Duplicate\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"duplicate email rejected\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Create wallet 'Utama'",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/wallets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "wallets"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"namaWallet\": \"Utama\",\n  \"saldo\": 0\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"wallet created\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.collectionVariables.set(\"walletUtamaId\", pm.response.json().walletId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Create wallet 'Tabungan'",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/wallets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "wallets"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"namaWallet\": \"Tabungan\",\n  \"saldo\": 0\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"wallet created\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.collectionVariables.set(\"walletTabunganId\", pm.response.json().walletId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Set default wallet (Utama)",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/users/{{userId}}/default-wallet/{{walletUtamaId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "users",
+            "{{userId}}",
+            "default-wallet",
+            "{{walletUtamaId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"default wallet set\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().defaultWallet.walletId).to.eql(pm.collectionVariables.get(\"walletUtamaId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Rule with both persentase and fixedNominal -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocations/rules",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocations",
+            "rules"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"namaPos\": \"Invalid\",\n  \"persentase\": 10,\n  \"fixedNominal\": 1000\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"rejected\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Rule with persentase 150 -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocations/rules",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocations",
+            "rules"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"namaPos\": \"Invalid\",\n  \"persentase\": 150\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"rejected\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Create fixed rule 200000 -> Tabungan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocations/rules",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocations",
+            "rules"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"namaPos\": \"Tabungan\",\n  \"fixedNominal\": 200000,\n  \"wallet\": {\n    \"walletId\": \"{{walletTabunganId}}\"\n  },\n  \"urutan\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"rule created\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Income 0 -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"tipe\": \"INCOME\",\n  \"nominal\": 0,\n  \"keterangan\": \"invalid\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"zero nominal rejected\", function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().error).to.include(\"nominal\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Income with unknown user -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"00000000-0000-0000-0000-000000000000\"\n  },\n  \"tipe\": \"INCOME\",\n  \"nominal\": 1000\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"unknown user rejected\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Income 1,000,000 (triggers allocation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"tipe\": \"INCOME\",\n  \"nominal\": 1000000,\n  \"keterangan\": \"Gaji\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"income saved\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().transactionId).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Wallet balances after allocation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/wallets/user/{{userId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "wallets",
+            "user",
+            "{{userId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Tabungan = 200000, Utama (residue) = 800000\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  const w = pm.response.json();",
+              "  const saldo = n => Number(w.find(x => x.namaWallet === n).saldo);",
+              "  pm.expect(saldo(\"Tabungan\")).to.eql(200000);",
+              "  pm.expect(saldo(\"Utama\")).to.eql(800000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Fixed rule larger than income -> deficit",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"tipe\": \"INCOME\",\n  \"nominal\": 100000,\n  \"keterangan\": \"Kecil\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"saved\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Unresolved deficits exist",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocations/deficits/user/{{userId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocations",
+            "deficits",
+            "user",
+            "{{userId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"one unresolved deficit of 100000\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.length).to.be.above(0);",
+              "  pm.expect(Number(d[0].selisih)).to.eql(100000);",
+              "  pm.collectionVariables.set(\"deficitId\", d[0].deficitId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Resolve deficit",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/allocations/deficits/{{deficitId}}/resolve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "allocations",
+            "deficits",
+            "{{deficitId}}",
+            "resolve"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"resolved\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().status).to.eql(\"RESOLVED\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Expense transaction",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user\": {\n    \"userId\": \"{{userId}}\"\n  },\n  \"tipe\": \"EXPENSE\",\n  \"nominal\": 50000,\n  \"keterangan\": \"Makan\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"expense saved\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 List income only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/user/{{userId}}/income",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "user",
+            "{{userId}}",
+            "income"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"only INCOME\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.response.json().forEach(t => pm.expect(t.tipe).to.eql(\"INCOME\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 List expense only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/user/{{userId}}/expense",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "user",
+            "{{userId}}",
+            "expense"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"only EXPENSE\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.response.json().forEach(t => pm.expect(t.tipe).to.eql(\"EXPENSE\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Unknown user -> 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/user/00000000-0000-0000-0000-000000000000",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "transactions",
+            "user",
+            "00000000-0000-0000-0000-000000000000"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 PDF report (current month)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/pdf/laporan/{{userId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "pdf",
+            "laporan",
+            "{{userId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"PDF returned\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 PDF report month 13 -> 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/pdf/laporan/{{userId}}?bulan=13",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "pdf",
+            "laporan",
+            "{{userId}}"
+          ],
+          "query": [
+            {
+              "key": "bulan",
+              "value": "13"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"invalid month rejected\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ]
+}
