@@ -15,6 +15,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -131,13 +133,50 @@ class AllocationEngineServiceTest {
     }
 
     @Test
-    void noRulesAndNoDefaultWallet_doesNotTouchAnyWallet() {
+    void residueWithoutDefaultWallet_isRejected() {
         user.setDefaultWallet(null);
         when(ruleRepository.findByUserAndParentRuleIsNullAndIsActiveTrueOrderByUrutanAsc(user))
                 .thenReturn(List.of());
 
-        engine.executeAllocation(user, income("500000"));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> engine.executeAllocation(user, income("500000")));
 
+        assertTrue(e.getMessage().contains("500000"), e.getMessage());
         verifyNoInteractions(walletRepository);
+    }
+
+    @Test
+    void residueAfterRulesWithoutDefaultWallet_isRejected() {
+        // The 200000 rule fits; the 800000 left has no wallet. Throwing makes the caller's
+        // transaction roll back, so the rule's allocation is not kept either.
+        user.setDefaultWallet(null);
+        when(ruleRepository.findByUserAndParentRuleIsNullAndIsActiveTrueOrderByUrutanAsc(user))
+                .thenReturn(List.of(fixedRule("200000")));
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> engine.executeAllocation(user, income("1000000")));
+
+        assertTrue(e.getMessage().contains("800000"), e.getMessage());
+    }
+
+    @Test
+    void residueWithInactiveDefaultWallet_isRejected() {
+        defaultWallet.setIsActive(false);
+        when(ruleRepository.findByUserAndParentRuleIsNullAndIsActiveTrueOrderByUrutanAsc(user))
+                .thenReturn(List.of());
+
+        assertThrows(IllegalArgumentException.class, () -> engine.executeAllocation(user, income("500000")));
+        assertSaldo("0", defaultWallet);
+    }
+
+    @Test
+    void rulesTakingEverything_needNoDefaultWallet() {
+        user.setDefaultWallet(null);
+        when(ruleRepository.findByUserAndParentRuleIsNullAndIsActiveTrueOrderByUrutanAsc(user))
+                .thenReturn(List.of(percentRule("100")));
+
+        engine.executeAllocation(user, income("1000000"));
+
+        assertSaldo("1000000", targetWallet);
     }
 }
