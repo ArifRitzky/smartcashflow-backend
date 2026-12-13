@@ -2,8 +2,10 @@ package com.smartcashflow.opp.service;
 
 import com.smartcashflow.opp.model.Transaction;
 import com.smartcashflow.opp.model.User;
+import com.smartcashflow.opp.model.Wallet;
 import com.smartcashflow.opp.repository.TransactionRepository;
 import com.smartcashflow.opp.repository.UserRepository;
+import com.smartcashflow.opp.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
+    private final WalletRepository walletRepository;
     private final AllocationEngineService allocationEngineService;
 
     /**
@@ -35,12 +38,48 @@ public class TransactionService {
                 .orElseThrow(() -> new IllegalArgumentException("User tidak ditemukan"));
         transaction.setUser(user);
 
+        if (transaction.getTipe() == Transaction.TipeTransaksi.EXPENSE) {
+            deductFromWallet(user, transaction);
+        }
+
         Transaction saved = transactionRepository.save(transaction);
 
         if (saved.getTipe() == Transaction.TipeTransaksi.INCOME) {
             allocationEngineService.executeAllocation(user, saved);
         }
         return saved;
+    }
+
+    /**
+     * Deducts an EXPENSE from the wallet named in the request, or from the user's default
+     * wallet when none is named. The wallet must belong to the user, be active, and hold
+     * enough balance: like the allocation engine, no partial deduction is ever made.
+     */
+    private void deductFromWallet(User user, Transaction transaction) {
+        Wallet wallet;
+        if (transaction.getWallet() != null && transaction.getWallet().getWalletId() != null) {
+            wallet = walletRepository.findById(transaction.getWallet().getWalletId())
+                    .orElseThrow(() -> new IllegalArgumentException("Wallet tidak ditemukan"));
+        } else if (user.getDefaultWallet() != null) {
+            wallet = user.getDefaultWallet();
+        } else {
+            throw new IllegalArgumentException("wallet.walletId wajib diisi untuk EXPENSE (user belum punya default wallet)");
+        }
+
+        if (wallet.getUser() == null || !user.getUserId().equals(wallet.getUser().getUserId())) {
+            throw new IllegalArgumentException("Wallet bukan milik user ini");
+        }
+        if (!Boolean.TRUE.equals(wallet.getIsActive())) {
+            throw new IllegalArgumentException("Wallet sudah tidak aktif");
+        }
+        BigDecimal saldo = wallet.getSaldo() == null ? BigDecimal.ZERO : wallet.getSaldo();
+        if (saldo.compareTo(transaction.getNominal()) < 0) {
+            throw new IllegalArgumentException("Saldo wallet tidak cukup");
+        }
+
+        wallet.setSaldo(saldo.subtract(transaction.getNominal()));
+        walletRepository.save(wallet);
+        transaction.setWallet(wallet);
     }
 
     private void validate(Transaction t) {
