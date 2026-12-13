@@ -18,7 +18,10 @@ public class Wallet {
 
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
-    @JsonIgnoreProperties("defaultWallet") // User.defaultWallet -> Wallet.user -> User would loop forever
+    // User.defaultWallet -> Wallet.user -> User would loop forever when writing JSON.
+    // allowSetters keeps the ignoral on output only: applied to reading too, Jackson cannot
+    // build a deserializer for this User <-> Wallet cycle and every POST /api/wallets fails with 400.
+    @JsonIgnoreProperties(value = "defaultWallet", allowSetters = true)
     private User user;
 
     @Column(name = "nama_wallet", nullable = false)

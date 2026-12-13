@@ -605,7 +605,12 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"expense saved\", function () { pm.response.to.have.status(200); });"
+              "pm.test(\"expense saved\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"deducted from default wallet: Utama 900000 -> 850000\", function () {",
+              "  const w = pm.response.json().wallet;",
+              "  pm.expect(w.namaWallet).to.eql(\"Utama\");",
+              "  pm.expect(Number(w.saldo)).to.eql(850000);",
+              "});"
             ]
           }
         }
