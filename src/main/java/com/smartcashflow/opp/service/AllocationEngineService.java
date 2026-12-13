@@ -42,8 +42,17 @@ public class AllocationEngineService {
         }
 
         // Sisa residu → masuk default wallet user (sesuai SRS F-03.2)
-        if (sisaSaldo.compareTo(BigDecimal.ZERO) > 0 && user.getDefaultWallet() != null) {
+        if (sisaSaldo.compareTo(BigDecimal.ZERO) > 0) {
             Wallet defaultWallet = user.getDefaultWallet();
+            // Without an active main wallet the residue had nowhere to go and used to vanish:
+            // the income was recorded in full while only part of it reached any wallet.
+            // Rejecting it rolls back the whole income (this runs in the caller's transaction).
+            if (defaultWallet == null || !Boolean.TRUE.equals(defaultWallet.getIsActive())) {
+                throw new IllegalArgumentException(
+                        "Pilih dompet utama yang aktif dulu: sisa pemasukan sebesar "
+                                + sisaSaldo.stripTrailingZeros().toPlainString()
+                                + " setelah alokasi belum punya dompet tujuan");
+            }
             defaultWallet.setSaldo(defaultWallet.getSaldo().add(sisaSaldo));
             walletRepository.save(defaultWallet);
         }
